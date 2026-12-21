@@ -1,0 +1,96 @@
+name: Build Galaxy Tab A9+ (SM-X216B) KernelSU-Next
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential ccache curl flex git \
+            libelf-dev libncurses5-dev libssl-dev \
+            lz4 python3 python3-pip rsync unzip zip \
+            gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
+            clang lld llvm
+
+      - name: Download Kernel.tar.gz and patched files from Release v1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p downloads src
+          gh release download v1 --repo "${{ github.repository }}" --dir downloads
+          tar -xzf downloads/Kernel.tar.gz -C src
+          unzip -o downloads/gta9p_ksun_patched_files.zip -d src
+          ls -la src/
+
+      - name: Setup Android Clang Toolchain (r416183b)
+        run: |
+          mkdir -p "$HOME/toolchain/clang"
+          curl -LSs "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android12L-release/clang-r416183b.tar.gz" \
+            -o "$HOME/toolchain/clang.tar.gz"
+          tar -xzf "$HOME/toolchain/clang.tar.gz" -C "$HOME/toolchain/clang"
+          rm -f "$HOME/toolchain/clang.tar.gz"
+          echo "$HOME/toolchain/clang/bin" >> "$GITHUB_PATH"
+
+      - name: Integrate KernelSU-Next (legacy branch for 5.4)
+        working-directory: src
+        run: |
+          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
+
+      - name: Configure and Build Kernel
+        working-directory: src
+        env:
+          ARCH: arm64
+          SUBARCH: arm64
+          LLVM: "1"
+          LLVM_IAS: "1"
+          CC: clang
+          CLANG_TRIPLE: aarch64-linux-gnu-
+          CROSS_COMPILE: aarch64-linux-gnu-
+          KBUILD_BUILD_USER: github-actions
+          KBUILD_BUILD_HOST: gta9p-ksun
+        run: |
+          mkdir -p out
+          chmod +x tools/dtc 2>/dev/null || true
+
+          make -C "$(pwd)" O="$(pwd)/out" \
+            ARCH=arm64 CC=clang \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            DTC_EXT="$(pwd)/tools/dtc" \
+            CONFIG_BUILD_ARM64_DT_OVERLAY=y \
+            vendor/gta9p_eur_openx_defconfig
+
+          make -C "$(pwd)" O="$(pwd)/out" \
+            -j"$(nproc)" \
+            ARCH=arm64 CC=clang \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            DTC_EXT="$(pwd)/tools/dtc" \
+            CONFIG_BUILD_ARM64_DT_OVERLAY=y \
+            Image
+
+      - name: Collect output Image
+        run: |
+          mkdir -p dist
+          cp src/out/arch/arm64/boot/Image dist/Image
+          if [ -f src/out/arch/arm64/boot/Image.gz ]; then
+            cp src/out/arch/arm64/boot/Image.gz dist/Image.gz
+          fi
+          ls -lh dist/
+
+      - name: Upload compiled kernel Image
+        uses: actions/upload-artifact@v4
+        with:
+          name: gta9p-ksun-5.4-Image
+          path: dist/
+          retention-days: 14

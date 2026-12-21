@@ -44,7 +44,11 @@ jobs:
       - name: Integrate KernelSU-Next (legacy branch for 5.4)
         working-directory: src
         run: |
+          chmod -R u+w .
           curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
+          grep -q "kernelsu" drivers/Makefile || echo 'obj-$(CONFIG_KSU) += kernelsu/' >> drivers/Makefile
+          echo "CONFIG_KSU_MANUAL_HOOK=y" >> arch/arm64/configs/vendor/gta9p_eur_openx_defconfig
+
 
       - name: Configure and Build Kernel
         working-directory: src

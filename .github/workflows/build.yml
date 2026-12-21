@@ -48,6 +48,9 @@ jobs:
           curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
           grep -q "kernelsu" drivers/Makefile || echo 'obj-$(CONFIG_KSU) += kernelsu/' >> drivers/Makefile
           echo "CONFIG_KSU_MANUAL_HOOK=y" >> arch/arm64/configs/vendor/gta9p_eur_openx_defconfig
+          grep -q "can_umount(" fs/namespace.c || printf '\nstatic int can_umount(const struct path *path, int flags) { struct mount *mnt = real_mount(path->mnt); if (!may_mount()) return -EPERM; if (path->dentry != path->mnt->mnt_root) return -EINVAL; if (!check_mnt(mnt)) return -EINVAL; if (mnt->mnt.mnt_flags & MNT_LOCKED) return -EINVAL; if (flags & MNT_FORCE && !capable(CAP_SYS_ADMIN)) return -EPERM; return 0; }\n' >> fs/namespace.c
+          grep -q "int path_umount(" fs/namespace.c || printf '\nint path_umount(struct path *path, int flags) { struct mount *mnt = real_mount(path->mnt); int ret = can_umount(path, flags); if (!ret) ret = do_umount(mnt, flags); dput(path->dentry); mntput_no_expire(mnt); return ret; }\n' >> fs/namespace.c
+
 
 
       - name: Configure and Build Kernel

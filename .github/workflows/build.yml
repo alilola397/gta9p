@@ -52,6 +52,9 @@ jobs:
           grep -q "int path_umount(" fs/namespace.c || printf '\nint path_umount(struct path *path, int flags) { struct mount *mnt = real_mount(path->mnt); int ret = can_umount(path, flags); if (!ret) ret = do_umount(mnt, flags); dput(path->dentry); mntput_no_expire(mnt); return ret; }\n' >> fs/namespace.c
           sed -i '/CONFIG_SECURITY_DEFEX/d;/CONFIG_PROCA/d;/CONFIG_FIVE/d;/CONFIG_LOCALVERSION=/d;/CONFIG_LOCALVERSION_AUTO/d' arch/arm64/configs/vendor/gta9p_eur_openx_defconfig
           printf '\n# CONFIG_SECURITY_DEFEX is not set\n# CONFIG_PROCA is not set\n# CONFIG_FIVE is not set\nCONFIG_LOCALVERSION="-qgki-31053672-abX216BXXS9DYJ5"\n# CONFIG_LOCALVERSION_AUTO is not set\n' >> arch/arm64/configs/vendor/gta9p_eur_openx_defconfig
+          sed -i '/CONFIG_CFI_CLANG/d;/CONFIG_LTO_CLANG/d;/CONFIG_LTO_NONE/d' arch/arm64/configs/vendor/gta9p_eur_openx_defconfig
+          printf '\n# CONFIG_CFI_CLANG is not set\n# CONFIG_CFI_CLANG_SHADOW is not set\n# CONFIG_LTO_CLANG is not set\nCONFIG_LTO_NONE=y\n' >> arch/arm64/configs/vendor/gta9p_eur_openx_defconfig
+
 
 
 
